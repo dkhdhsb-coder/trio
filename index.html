@@ -1,0 +1,404 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TRIO - منيو المطعم والكافيه</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Poppins:wght@500;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #F5E6D3;
+            color: #1c1917;
+        }
+        .font-en { font-family: 'Poppins', sans-serif; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: #F5E6D3 !important; color: #1c1917 !important; }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+    <!-- شريط تحكم علوي لإدارة رابط الـ QR والطباعة -->
+    <header class="no-print sticky top-0 z-40 bg-stone-950/95 backdrop-blur border-b border-amber-500/20 px-4 py-2.5">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <span class="text-xs sm:text-sm font-bold text-amber-300">إدارة المنيو ورمز QR</span>
+            <div class="flex items-center gap-2">
+                <button onclick="openQrModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#8A0B2A] hover:bg-[#9E1032] text-white transition">
+                    تغيير رابط QR
+                </button>
+                <button onclick="copyQrUrl()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-500/30 transition">
+                    نسخ الرابط
+                </button>
+                <button onclick="window.print()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500 hover:bg-amber-400 text-stone-950 transition">
+                    طباعة / PDF
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- قسم TRIO العلوي بخلفية سمرة داكنة فقط -->
+    <section class="bg-gradient-to-b from-stone-950 via-[#1a1410] to-stone-950 border-b border-amber-500/20 py-10 px-4">
+        <div class="max-w-4xl mx-auto flex flex-col items-center text-center">
+            <svg viewBox="0 0 360 115" class="w-56 sm:w-80 h-auto" aria-label="TRIO Logo" role="img">
+                <defs>
+                    <linearGradient id="trioBurgundyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#9E1032" />
+                        <stop offset="55%" stop-color="#8A0B2A" />
+                        <stop offset="100%" stop-color="#69061E" />
+                    </linearGradient>
+                </defs>
+                <path fill="url(#trioBurgundyGrad)" d="M12 18 H98 V35 H65 V98 H45 V35 H12 Z" />
+                <path fill="url(#trioBurgundyGrad)" d="M77 50 H126 C140 50 144 43 144 33 V18 H164 V35 C164 53 155 64 140 69 L164 98 H139 L118 69 H97 V98 H77 Z" />
+                <rect fill="url(#trioBurgundyGrad)" x="176" y="18" width="21" height="80" />
+                <path fill="url(#trioBurgundyGrad)" fill-rule="evenodd" d="M254 16 C281 16 301 34 301 58 C301 82 281 100 254 100 C227 100 207 82 207 58 C207 34 227 16 254 16 Z M254 35 C239 35 228 45 228 58 C228 71 239 81 254 81 C269 81 280 71 280 58 C280 45 269 35 254 35 Z" />
+                <text x="306" y="28" fill="#9E1032" font-family="Poppins, sans-serif" font-size="13" font-weight="700" letter-spacing="0.5">TM</text>
+            </svg>
+            <div class="mt-3 inline-block bg-amber-500/10 border border-amber-500/40 rounded-md px-6 py-1">
+                <span class="font-en text-amber-300 text-xs sm:text-sm font-bold tracking-[0.22em]">EAT, SMOKE &amp; TALK</span>
+            </div>
+            <p class="text-amber-200/80 text-xs sm:text-sm mt-4 tracking-wide font-semibold">نكهات استثنائية وأجواء لا تُنسى ✨</p>
+        </div>
+    </section>
+
+    <!-- أزرار الفلترة بين الأقسام -->
+    <nav class="no-print sticky top-[52px] z-30 bg-[#090807]/95 backdrop-blur border-b border-stone-800 py-3 px-4">
+        <div id="categoryTabs" class="max-w-6xl mx-auto flex items-center gap-2 overflow-x-auto no-scrollbar pb-1"></div>
+    </nav>
+
+    <!-- أقسام المنيو -->
+    <main id="menuSections" class="max-w-6xl w-full mx-auto px-4 py-8 space-y-12 flex-1 bg-[#E2CEB5] rounded-3xl my-6 shadow-2xl border border-amber-900/25"></main>
+
+    <!-- التذييل مع رمز QR -->
+    <footer class="border-t border-amber-500/20 bg-stone-950 py-10 px-4 mt-8">
+        <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6 text-center sm:text-right">
+            <div>
+                <svg viewBox="0 0 360 115" class="w-32 h-auto mx-auto sm:mx-0" aria-label="TRIO Logo" role="img">
+                    <path fill="url(#trioBurgundyGrad)" d="M12 18 H98 V35 H65 V98 H45 V35 H12 Z" />
+                    <path fill="url(#trioBurgundyGrad)" d="M77 50 H126 C140 50 144 43 144 33 V18 H164 V35 C164 53 155 64 140 69 L164 98 H139 L118 69 H97 V98 H77 Z" />
+                    <rect fill="url(#trioBurgundyGrad)" x="176" y="18" width="21" height="80" />
+                    <path fill="url(#trioBurgundyGrad)" fill-rule="evenodd" d="M254 16 C281 16 301 34 301 58 C301 82 281 100 254 100 C227 100 207 82 207 58 C207 34 227 16 254 16 Z M254 35 C239 35 228 45 228 58 C228 71 239 81 254 81 C269 81 280 71 280 58 C280 45 269 35 254 35 Z" />
+                    <text x="306" y="28" fill="#9E1032" font-family="Poppins, sans-serif" font-size="13" font-weight="700" letter-spacing="0.5">TM</text>
+                </svg>
+                <p class="font-en text-amber-400/80 text-xs tracking-[0.2em] mt-1">EAT, SMOKE &amp; TALK</p>
+                <p class="text-stone-300 text-xs mt-3">امسح رمز الـ QR بكاميرا جوالك لفتح المنيو بنفس الشكل والألوان</p>
+                <p id="currentQrText" class="text-amber-300/80 text-[11px] mt-1 font-en break-all" dir="ltr"></p>
+            </div>
+            <div class="bg-[#F5E6D3] p-3 rounded-2xl shadow-xl border-2 border-[#8A0B2A] relative">
+                <img id="qrImage" src="" alt="QR Code" class="w-36 h-36 object-contain rounded-lg">
+                <span class="block text-center text-[10px] font-bold text-[#69061E] mt-1 font-en tracking-widest">SCAN TRIO MENU</span>
+            </div>
+        </div>
+    </footer>
+
+    <input type="file" id="imageUploader" accept="image/*" class="hidden">
+
+    <!-- نافذة معاينة الصورة كاملة -->
+    <div id="imageLightbox" onclick="closeLightbox(event)" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="relative max-w-3xl w-full bg-stone-950 border border-amber-500/30 rounded-2xl overflow-hidden shadow-2xl" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between px-4 py-3 border-b border-stone-800">
+                <div>
+                    <h3 id="lightboxTitleAr" class="text-base sm:text-lg font-bold text-amber-300"></h3>
+                    <p id="lightboxTitleEn" class="font-en text-xs text-stone-400" dir="ltr"></p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button id="lightboxChangeBtn" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#8A0B2A] hover:bg-[#9E1032] text-white transition">تغيير الصورة</button>
+                    <button onclick="closeLightbox()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 hover:bg-stone-700 text-stone-200 transition">إغلاق ✕</button>
+                </div>
+            </div>
+            <div class="bg-[#14110f] flex items-center justify-center p-3 sm:p-5 max-h-[78vh]">
+                <img id="lightboxImg" src="" alt="" class="max-w-full max-h-[70vh] w-auto h-auto object-contain rounded-xl shadow-lg">
+            </div>
+        </div>
+    </div>
+
+    <!-- نافذة تعديل رابط QR -->
+    <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-stone-900 border border-amber-500/40 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <h3 class="text-lg font-bold text-amber-300 mb-2">تحديث رابط الـ QR Code</h3>
+            <p class="text-xs text-stone-400 mb-4">الصق رابط المنيو المنشور على GitHub Pages أو Netlify (يبدأ بـ https://).</p>
+            <input id="qrUrlInput" type="url" dir="ltr" placeholder="https://username.github.io/trio-menu/"
+                class="w-full bg-stone-950 border border-stone-700 focus:border-amber-400 rounded-lg px-3 py-2.5 text-sm text-white outline-none mb-4">
+            <div class="flex items-center justify-end gap-2">
+                <button onclick="closeQrModal()" class="px-4 py-2 rounded-lg text-sm text-stone-300 hover:bg-stone-800 transition">إلغاء</button>
+                <button onclick="saveQrUrl()" class="px-4 py-2 rounded-lg text-sm font-bold bg-amber-500 hover:bg-amber-400 text-stone-950 transition">تحديث وحفظ الكود</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-amber-500 text-stone-950 font-bold text-xs sm:text-sm px-5 py-2.5 rounded-full shadow-xl">
+        تم الحفظ بنجاح
+    </div>
+
+    <script>
+        const STORAGE_IMAGES_KEY = 'trio_menu_images_v1';
+        const STORAGE_QR_KEY = 'trio_menu_qr_url_v1';
+        const DEFAULT_QR_URL = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
+            ? window.location.href
+            : 'https://trio-menu.example.com';
+
+        const DEFAULT_ITEM_IMAGES = {
+            w1: "https://image.pollinations.ai/prompt/spicy%20zinger%20crispy%20chicken%20fries%20burgundy%20story%20menu%20card?width=900&height=1200&nologo=true",
+            w3: "data:image/svg+xml;utf8," + encodeURIComponent(`
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+                    <rect width="600" height="360" fill="#e5dccb"/>
+                    <ellipse cx="300" cy="185" rx="235" ry="135" fill="#faf6f0" stroke="#c9b89e" stroke-width="6"/>
+                    <path d="M135 230 C130 165 205 120 295 122 C370 124 435 155 432 205 C429 255 355 288 265 282 C195 278 140 272 135 230 Z" fill="#d98a2b" stroke="#9e5a12" stroke-width="5"/>
+                    <text x="300" y="346" text-anchor="middle" font-family="Cairo, sans-serif" font-size="18" font-weight="700" fill="#57534e">اسكالوب (Escalope)</text>
+                </svg>
+            `)
+        };
+
+        const MENU_DATA = [
+            {
+                id: 'western', titleAr: 'القسم الغربي', titleEn: 'Western Dishes',
+                items: [
+                    { id: 'w1', nameAr: 'زنجر', nameEn: 'Zinger', price: 350 },
+                    { id: 'w2', nameAr: 'كريسبي', nameEn: 'Crispy', price: 350 },
+                    { id: 'w3', nameAr: 'اسكالوب', nameEn: 'Escalope', price: 350 },
+                    { id: 'w4', nameAr: 'اسكالوب ماريبو', nameEn: 'Escalope Maribo', price: 350 },
+                    { id: 'w5', nameAr: 'فاهيتا', nameEn: 'Fajita', price: 350 },
+                    { id: 'w6', nameAr: 'مكسيكانو', nameEn: 'Mexicano', price: 350 },
+                    { id: 'w7', nameAr: 'دجاج بالفطر', nameEn: 'Chicken Mushroom', price: 350 },
+                    { id: 'w8', nameAr: 'دجاج كاري', nameEn: 'Chicken Curry', price: 350 }
+                ]
+            },
+            {
+                id: 'sandwiches', titleAr: 'سندويش', titleEn: 'Sandviç',
+                items: [
+                    { id: 's1', nameAr: 'سندويش زنجر', nameEn: 'Zinger Sandviç', price: 200 },
+                    { id: 's2', nameAr: 'سندويش اسكالوب', nameEn: 'Escalope Sandviç', price: 200 },
+                    { id: 's3', nameAr: 'سندويش كريسبي', nameEn: 'Crispy Sandviç', price: 200 },
+                    { id: 's4', nameAr: 'سندويش فاهيتا', nameEn: 'Fajita Sandviç', price: 250 },
+                    { id: 's5', nameAr: 'سندويش سوبريم', nameEn: 'Supreme Sandviç', price: 250 },
+                    { id: 's6', nameAr: 'سندويش مكسيكانو', nameEn: 'Meksikano Sandviç', price: 250 },
+                    { id: 's7', nameAr: 'سندويش غواصة', nameEn: 'Submarine Sandviç', price: 250 }
+                ]
+            },
+            {
+                id: 'fruits', titleAr: 'أطباق الفواكه والمكسرات', titleEn: 'Meyve & Kuruyemiş',
+                items: [
+                    { id: 'f1', nameAr: 'صحن بطيخ — شخص واحد', nameEn: 'Karpuz Tabağı — Tek Kişilik', price: 100 },
+                    { id: 'f2', nameAr: 'آيس كريم', nameEn: 'Dondurma', price: 105 },
+                    { id: 'f3', nameAr: 'طبق فواكه لشخص واحد', nameEn: 'Meyve Tabağı — Tek Kişilik', price: 160 },
+                    { id: 'f4', nameAr: 'صحن بطيخ', nameEn: 'Karpuz Tabağı', price: 250 },
+                    { id: 'f5', nameAr: 'سلطة فواكه', nameEn: 'Meyve Salatası', price: 250 },
+                    { id: 'f6', nameAr: 'طبق فواكه لشخصين', nameEn: 'Meyve Tabağı — İki Kişilik', price: 300 },
+                    { id: 'f7', nameAr: 'مكسرات', nameEn: 'Kuruyemiş', price: 300 },
+                    { id: 'f8', nameAr: 'صحن بقلاوة + شاي لشخصين', nameEn: 'Baklava Tabağı + 2 Çay', price: 300 }
+                ]
+            },
+            {
+                id: 'soft', titleAr: 'مشروبات غازية ومياه', titleEn: 'Gazlı İçecekler & Su',
+                items: [
+                    { id: 'd1', nameAr: 'ماء', nameEn: 'Su', price: 45 },
+                    { id: 'd2', nameAr: 'صودا سادة', nameEn: 'Sade Soda', price: 55 },
+                    { id: 'd3', nameAr: 'عيران', nameEn: 'Ayran', price: 55 },
+                    { id: 'd4', nameAr: 'صودا نكهات', nameEn: 'Meyveli Soda', price: 75 },
+                    { id: 'd5', nameAr: 'كولا تورك', nameEn: 'Cola Turka', price: 85 },
+                    { id: 'd6', nameAr: 'كولا زيرو', nameEn: 'Cola Zero', price: 85 },
+                    { id: 'd7', nameAr: 'فانتا', nameEn: 'Fanta', price: 85 },
+                    { id: 'd8', nameAr: 'سبرايت', nameEn: 'Sprite', price: 85 },
+                    { id: 'd9', nameAr: 'تشوريشي', nameEn: 'Churchill', price: 90 },
+                    { id: 'd10', nameAr: 'ريد بُل', nameEn: 'Red Bull', price: 150 }
+                ]
+            },
+            {
+                id: 'juices', titleAr: 'العصائر الطازجة', titleEn: 'Taze Meyve Suları',
+                items: [
+                    { id: 'j1', nameAr: 'برتقال', nameEn: 'Portakal', price: 175 },
+                    { id: 'j2', nameAr: 'جزر', nameEn: 'Havuç', price: 175 },
+                    { id: 'j3', nameAr: 'كيوي', nameEn: 'Kivi', price: 200 },
+                    { id: 'j4', nameAr: 'تفاح', nameEn: 'Elma', price: 200 },
+                    { id: 'j5', nameAr: 'برتقال وجزر', nameEn: 'Portakal & Havuç', price: 200 },
+                    { id: 'j6', nameAr: 'مانجا مصرية', nameEn: 'Mısır Mangosu', price: 225 },
+                    { id: 'j7', nameAr: 'فراولة', nameEn: 'Çilek', price: 225 },
+                    { id: 'j8', nameAr: 'أناناس', nameEn: 'Ananas', price: 225 },
+                    { id: 'j9', nameAr: 'بطيخ', nameEn: 'Karpuz', price: 225 },
+                    { id: 'j10', nameAr: 'رمان', nameEn: 'Nar', price: 235 }
+                ]
+            },
+            {
+                id: 'smoothie', titleAr: 'سموزي', titleEn: 'Smoothie',
+                items: [
+                    { id: 'sm1', nameAr: 'سموزي بطيخ', nameEn: 'Karpuz Smoothie', price: 235 },
+                    { id: 'sm2', nameAr: 'سموزي فراولة', nameEn: 'Çilek Smoothie', price: 235 },
+                    { id: 'sm3', nameAr: 'سموزي ليمون', nameEn: 'Limon Smoothie', price: 235 },
+                    { id: 'sm4', nameAr: 'سموزي ليمون نعناع', nameEn: 'Limon & Nane Smoothie', price: 235 },
+                    { id: 'sm5', nameAr: 'سموزي مانجا', nameEn: 'Mango Smoothie', price: 235 },
+                    { id: 'sm6', nameAr: 'سموزي كيوي', nameEn: 'Kivi Smoothie', price: 235 },
+                    { id: 'sm7', nameAr: 'سموزي بلوبيري', nameEn: 'Yaban Mersini Smoothie', price: 235 }
+                ]
+            },
+            {
+                id: 'mojito', titleAr: 'موهيتو', titleEn: 'Mojito',
+                items: [
+                    { id: 'm1', nameAr: 'موهيتو كيوي', nameEn: 'Kivi Mojito', price: 200 },
+                    { id: 'm2', nameAr: 'موهيتو ليمون', nameEn: 'Limon Mojito', price: 200 },
+                    { id: 'm3', nameAr: 'موهيتو بطيخ', nameEn: 'Karpuz Mojito', price: 210 },
+                    { id: 'm4', nameAr: 'موهيتو أناناس', nameEn: 'Ananas Mojito', price: 210 },
+                    { id: 'm5', nameAr: 'موهيتو رمان', nameEn: 'Nar Mojito', price: 215 },
+                    { id: 'm6', nameAr: 'موهيتو فراولة', nameEn: 'Çilek Mojito', price: 250 }
+                ]
+            },
+            {
+                id: 'iced_coffee', titleAr: 'القهوة الباردة', titleEn: 'Soğuk Kahve',
+                items: [
+                    { id: 'c1', nameAr: 'ايس موكا', nameEn: 'Ice Mocha', price: 210 },
+                    { id: 'c2', nameAr: 'ايس لاتيه', nameEn: 'Ice Latte', price: 220 },
+                    { id: 'c3', nameAr: 'ايس وايت موكا', nameEn: 'Ice White Mocha', price: 250 },
+                    { id: 'c4', nameAr: 'ايس سبانش لاتيه', nameEn: 'Ice Spanish Latte', price: 250 },
+                    { id: 'c5', nameAr: 'افوكاتو اسبريسو', nameEn: 'Affogato Espresso', price: 250 },
+                    { id: 'c6', nameAr: 'ايس لاتيه كراميل', nameEn: 'Ice Karamelli Latte', price: 285 }
+                ]
+            },
+            {
+                id: 'tea', titleAr: 'الشاي والأعشاب', titleEn: 'Çay & Bitki Çayları',
+                items: [
+                    { id: 't1', nameAr: 'شاي تركي', nameEn: 'Türk Çayı', price: 55 },
+                    { id: 't2', nameAr: 'فنجان شاي', nameEn: 'Fincan Çay', price: 75 },
+                    { id: 't3', nameAr: 'شاي كرك', nameEn: 'Karak Çay', price: 100 },
+                    { id: 't4', nameAr: 'شاي أخضر', nameEn: 'Yeşil Çay', price: 150 },
+                    { id: 't5', nameAr: 'كركديه', nameEn: 'Hibiskus Çayı', price: 175 },
+                    { id: 't6', nameAr: 'ينسون', nameEn: 'Anason Çayı', price: 175 },
+                    { id: 't7', nameAr: 'كمون وليمون', nameEn: 'Kimyon & Limon', price: 175 },
+                    { id: 't8', nameAr: 'زهورات', nameEn: 'Karışık Bitki Çayı', price: 185 },
+                    { id: 't9', nameAr: 'زنجبيل وليمون', nameEn: 'Zencefil & Limon', price: 195 },
+                    { id: 't10', nameAr: 'هوت شوكلت', nameEn: 'Sıcak Çikolata', price: 215 },
+                    { id: 't11', nameAr: 'سحلب', nameEn: 'Salep', price: 300 }
+                ]
+            }
+        ];
+
+        let activeCategory = 'all';
+        let savedImages = {};
+        let selectedItemId = null;
+        let lightboxItemId = null;
+
+        try { savedImages = JSON.parse(localStorage.getItem(STORAGE_IMAGES_KEY) || '{}'); } catch (e) { savedImages = {}; }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.classList.remove('hidden');
+            setTimeout(() => toast.classList.add('hidden'), 2200);
+        }
+
+        function renderTabs() {
+            const container = document.getElementById('categoryTabs');
+            const allBtn = `<button onclick="setCategory('all')" class="shrink-0 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition ${activeCategory === 'all' ? 'bg-amber-500 text-stone-950' : 'bg-stone-900 text-stone-300 border border-stone-700 hover:border-amber-500/50'}">الكل</button>`;
+            const catBtns = MENU_DATA.map(cat => `<button onclick="setCategory('${cat.id}')" class="shrink-0 px-4 py-1.5 rounded-full text-xs sm:text-sm font-bold transition ${activeCategory === cat.id ? 'bg-amber-500 text-stone-950' : 'bg-stone-900 text-stone-300 border border-stone-700 hover:border-amber-500/50'}">${cat.titleAr}</button>`).join('');
+            container.innerHTML = allBtn + catBtns;
+        }
+
+        function setCategory(id) { activeCategory = id; renderTabs(); renderMenu(); }
+        function triggerUpload(itemId) { selectedItemId = itemId; document.getElementById('imageUploader').click(); }
+
+        function openLightbox(itemId, nameAr, nameEn) {
+            const img = savedImages[itemId] || DEFAULT_ITEM_IMAGES[itemId];
+            if (!img) { triggerUpload(itemId); return; }
+            lightboxItemId = itemId;
+            document.getElementById('lightboxTitleAr').textContent = nameAr;
+            document.getElementById('lightboxTitleEn').textContent = nameEn;
+            document.getElementById('lightboxImg').src = img;
+            document.getElementById('imageLightbox').classList.remove('hidden');
+        }
+
+        function closeLightbox(event) {
+            if (event && event.target !== event.currentTarget) return;
+            document.getElementById('imageLightbox').classList.add('hidden');
+            lightboxItemId = null;
+        }
+
+        document.getElementById('lightboxChangeBtn').addEventListener('click', function () {
+            if (!lightboxItemId) return;
+            const id = lightboxItemId;
+            closeLightbox();
+            triggerUpload(id);
+        });
+
+        document.getElementById('imageUploader').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file || !selectedItemId) return;
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                savedImages[selectedItemId] = ev.target.result;
+                try { localStorage.setItem(STORAGE_IMAGES_KEY, JSON.stringify(savedImages)); showToast('تم حفظ صورة الصنف بنجاح'); }
+                catch (err) { showToast('حجم الصورة كبير جداً'); }
+                renderMenu();
+            };
+            reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        function renderMenu() {
+            const container = document.getElementById('menuSections');
+            const sectionsToShow = activeCategory === 'all' ? MENU_DATA : MENU_DATA.filter(c => c.id === activeCategory);
+            container.innerHTML = sectionsToShow.map(cat => `
+                <section class="space-y-5">
+                    <div class="flex items-end justify-between border-b border-stone-900/25 pb-2">
+                        <div>
+                            <h2 class="text-2xl sm:text-3xl font-extrabold text-stone-950">${cat.titleAr}</h2>
+                            <p class="font-en text-xs text-stone-700 tracking-wider mt-0.5">${cat.titleEn}</p>
+                        </div>
+                        <span class="text-xs text-stone-800 font-semibold">${cat.items.length} أصناف</span>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        ${cat.items.map(item => {
+                            const img = savedImages[item.id] || DEFAULT_ITEM_IMAGES[item.id];
+                            return `
+                            <div class="group bg-[#faf6f0] hover:bg-white border border-amber-900/20 hover:border-amber-600/60 rounded-2xl overflow-hidden flex flex-col transition shadow-sm hover:shadow-md">
+                                <div onclick="openLightbox('${item.id}', '${item.nameAr.replace(/'/g, "\\'")}', '${item.nameEn.replace(/'/g, "\\'")}')" class="cursor-pointer w-full h-44 overflow-hidden bg-[#e5dccb] border-b border-amber-900/15 flex items-center justify-center relative">
+                                    ${img ? `<img src="${img}" alt="${item.nameAr}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"><span class="no-print absolute bottom-2 right-2 bg-stone-950/80 text-amber-200 text-[11px] font-bold px-2.5 py-1 rounded-lg">عرض كامل</span>` : `<span class="text-xs text-stone-600">اضغط لإضافة صورة</span>`}
+                                </div>
+                                <div class="p-4 flex items-center justify-between gap-3">
+                                    <div class="min-w-0">
+                                        <h3 class="font-bold text-lg text-stone-900 truncate">${item.nameAr}</h3>
+                                        <p class="font-en text-xs text-stone-500 truncate mt-0.5" dir="ltr">${item.nameEn}</p>
+                                        <button type="button" onclick="triggerUpload('${item.id}')" class="no-print mt-1.5 text-[11px] font-bold text-[#8A0B2A] hover:underline">${img ? 'تغيير الصورة' : 'رفع صورة'}</button>
+                                    </div>
+                                    <div class="shrink-0 bg-amber-500/15 border border-amber-700/30 rounded-xl px-3 py-1.5 text-center">
+                                        <span class="font-en font-extrabold text-amber-800 text-sm sm:text-base whitespace-nowrap" dir="ltr">${item.price} ₺</span>
+                                    </div>
+                                </div>
+                            </div>`;
+                        }).join('')}
+                    </div>
+                </section>
+            `).join('');
+        }
+
+        function updateQrDisplay(url) {
+            const safeUrl = url || DEFAULT_QR_URL;
+            document.getElementById('qrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&color=8A0B2A&bgcolor=F5E6D3&margin=2&data=${encodeURIComponent(safeUrl)}`;
+            document.getElementById('currentQrText').textContent = safeUrl;
+        }
+
+        function openQrModal() { document.getElementById('qrUrlInput').value = localStorage.getItem(STORAGE_QR_KEY) || DEFAULT_QR_URL; document.getElementById('qrModal').classList.remove('hidden'); }
+        function closeQrModal() { document.getElementById('qrModal').classList.add('hidden'); }
+        function saveQrUrl() {
+            const val = document.getElementById('qrUrlInput').value.trim();
+            if (!val) return;
+            localStorage.setItem(STORAGE_QR_KEY, val);
+            updateQrDisplay(val);
+            closeQrModal();
+            showToast('تم تحديث رابط ولون الـ QR بنجاح');
+        }
+        function copyQrUrl() {
+            const url = localStorage.getItem(STORAGE_QR_KEY) || DEFAULT_QR_URL;
+            if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => showToast('تم نسخ الرابط'));
+            else showToast(url);
+        }
+
+        renderTabs();
+        renderMenu();
+        updateQrDisplay(localStorage.getItem(STORAGE_QR_KEY) || DEFAULT_QR_URL);
+    </script>
+</body>
+</html>
