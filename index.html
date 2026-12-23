@@ -29,9 +29,18 @@
     <header class="no-print sticky top-0 z-40 bg-stone-950/95 backdrop-blur border-b border-amber-500/20 px-4 py-2.5">
         <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
             <span class="text-xs sm:text-sm font-bold text-amber-300">إدارة المنيو ورمز QR</span>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+                <button id="rotateToggleBtn" onclick="toggleRotateOnOpen()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-500/30 transition">
+                    تغيير الصور عند الفتح: متوقف
+                </button>
                 <button onclick="openQrModal()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-[#8A0B2A] hover:bg-[#9E1032] text-white transition">
                     تغيير رابط QR
+                </button>
+                <button onclick="exportImagesBackup()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-500/30 transition">
+                    حفظ نسخة الصور
+                </button>
+                <button onclick="triggerImportBackup()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-500/30 transition">
+                    استرجاع الصور
                 </button>
                 <button onclick="copyQrUrl()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-stone-800 hover:bg-stone-700 text-amber-200 border border-amber-500/30 transition">
                     نسخ الرابط
@@ -87,7 +96,9 @@
                     <text x="306" y="28" fill="#9E1032" font-family="Poppins, sans-serif" font-size="13" font-weight="700" letter-spacing="0.5">TM</text>
                 </svg>
                 <p class="font-en text-amber-400/80 text-xs tracking-[0.2em] mt-1">EAT, SMOKE &amp; TALK</p>
-                <p class="text-stone-300 text-xs mt-3">امسح رمز الـ QR بكاميرا جوالك لفتح المنيو بنفس الشكل والألوان</p>
+                <a href="https://instagram.com/Trio.lounge.ist" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 mt-3 px-3 py-1.5 rounded-lg bg-[#8A0B2A]/20 hover:bg-[#8A0B2A]/40 border border-[#8A0B2A]/50 text-amber-200 text-xs font-en transition" dir="ltr">
+                    <span>Trio.lounge.ist</span>
+                </a>
                 <p id="currentQrText" class="text-amber-300/80 text-[11px] mt-1 font-en break-all" dir="ltr"></p>
             </div>
             <div class="bg-[#F5E6D3] p-3 rounded-2xl shadow-xl border-2 border-[#8A0B2A] relative">
@@ -98,6 +109,7 @@
     </footer>
 
     <input type="file" id="imageUploader" accept="image/*" class="hidden">
+    <input type="file" id="backupUploader" accept="application/json" class="hidden">
 
     <!-- نافذة معاينة الصورة كاملة -->
     <div id="imageLightbox" onclick="closeLightbox(event)" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
@@ -141,18 +153,198 @@
         const STORAGE_QR_KEY = 'trio_menu_qr_url_v1';
         const DEFAULT_QR_URL = (window.location.protocol === 'http:' || window.location.protocol === 'https:')
             ? window.location.href
-            : 'https://trio-menu.example.com';
+            : 'https://dkhdhsb-coder.github.io/trio/';
+        const LOCK_SAVED_IMAGES = true;
+        const PROTECTED_ITEM_IDS = ['w1'];
+
+        // مولّد صور SVG مخصصة حسب نوع الصنف (أكل، سندويش، بطيخ، فواكه، مشروبات، قهوة، شاي)
+        function createDishArtwork(itemId, nameAr, categoryKey, accentHex) {
+            const safeLabel = String(nameAr || 'TRIO').replace(/[<>&"]/g, '');
+            const accent = accentHex || '#8A0B2A';
+            let artwork = '';
+
+            if (categoryKey === 'western') {
+                artwork = `
+                    <ellipse cx="300" cy="182" rx="185" ry="96" fill="#faf6f0" opacity="0.92"/>
+                    <ellipse cx="300" cy="184" rx="152" ry="74" fill="#e5dccb"/>
+                    <path d="M185 188 C195 135 265 112 325 124 C385 135 425 165 412 204 C398 238 295 248 215 228 Z" fill="${accent}"/>
+                    <path d="M225 148 L250 116 L275 145 L305 112 L332 146 L360 118 L378 152" fill="#fbbf24" stroke="#d97706" stroke-width="5" stroke-linejoin="round"/>
+                `;
+            } else if (categoryKey === 'sandwiches') {
+                artwork = `
+                    <ellipse cx="300" cy="212" rx="190" ry="62" fill="#faf6f0" opacity="0.88"/>
+                    <path d="M135 170 Q300 95 465 170 Z" fill="#d97706"/>
+                    <rect x="148" y="172" width="304" height="24" rx="10" fill="#4d7c0f"/>
+                    <rect x="154" y="194" width="292" height="22" rx="8" fill="${accent}"/>
+                    <path d="M135 216 H465 Q455 246 300 246 Q145 246 135 216 Z" fill="#b45309"/>
+                `;
+            } else if (categoryKey === 'watermelon') {
+                artwork = `
+                    <ellipse cx="300" cy="195" rx="185" ry="92" fill="#faf6f0"/>
+                    <path d="M150 175 Q300 315 450 175 Z" fill="#15803d"/>
+                    <path d="M166 175 Q300 294 434 175 Z" fill="#f5f5f4"/>
+                    <path d="M180 175 Q300 276 420 175 Z" fill="#e11d48"/>
+                    <circle cx="265" cy="205" r="5" fill="#1c1917"/>
+                    <circle cx="300" cy="222" r="5" fill="#1c1917"/>
+                    <circle cx="335" cy="205" r="5" fill="#1c1917"/>
+                `;
+            } else if (categoryKey === 'fruits') {
+                artwork = `
+                    <ellipse cx="300" cy="205" rx="185" ry="82" fill="#faf6f0"/>
+                    <circle cx="235" cy="182" r="44" fill="#ea580c"/>
+                    <circle cx="310" cy="168" r="48" fill="#dc2626"/>
+                    <circle cx="375" cy="192" r="38" fill="#65a30d"/>
+                    <circle cx="295" cy="215" r="36" fill="#f59e0b"/>
+                `;
+            } else if (categoryKey === 'coffee') {
+                artwork = `
+                    <rect x="210" y="110" width="165" height="165" rx="34" fill="#faf6f0"/>
+                    <path d="M375 142 H412 A28 28 0 0 1 412 198 H375" fill="none" stroke="#faf6f0" stroke-width="16"/>
+                    <rect x="226" y="136" width="133" height="122" rx="22" fill="#451a03"/>
+                    <ellipse cx="292" cy="138" rx="64" ry="18" fill="#d6d3d1"/>
+                `;
+            } else if (categoryKey === 'tea') {
+                artwork = `
+                    <path d="M220 112 H380 L352 268 Q300 292 248 268 Z" fill="#fef3c7" opacity="0.95"/>
+                    <path d="M234 156 H366 L346 258 Q300 278 254 258 Z" fill="${accent}"/>
+                    <ellipse cx="300" cy="156" rx="66" ry="14" fill="#fde68a" opacity="0.55"/>
+                `;
+            } else {
+                artwork = `
+                    <path d="M225 96 H375 L350 282 Q300 302 250 282 Z" fill="#faf6f0" opacity="0.92"/>
+                    <path d="M238 134 H362 L343 270 Q300 286 257 270 Z" fill="${accent}"/>
+                    <circle cx="338" cy="116" r="24" fill="#facc15"/>
+                `;
+            }
+
+            const svg = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+                    <defs>
+                        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#1c1917"/>
+                            <stop offset="100%" stop-color="${accent}"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="600" height="360" fill="url(#bg)"/>
+                    ${artwork}
+                    <rect x="135" y="294" width="330" height="48" rx="16" fill="#0c0a09" opacity="0.78"/>
+                    <text x="300" y="326" text-anchor="middle" font-family="Cairo, sans-serif" font-size="26" font-weight="800" fill="#fde68a">${safeLabel}</text>
+                </svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg.trim());
+        }
+
+        // خريطة احتياطية لكل صنف عند فشل تحميل الصورة من الشبكة
+        const FALLBACK_ITEM_IMAGES = {
+            w1: createDishArtwork('w1', 'زنجر', 'western', '#8A0B2A'),
+            w2: createDishArtwork('w2', 'كريسبي', 'western', '#9E1032'),
+            w3: createDishArtwork('w3', 'اسكالوب', 'western', '#b45309'),
+            w4: createDishArtwork('w4', 'اسكالوب ماريبو', 'western', '#92400e'),
+            w5: createDishArtwork('w5', 'فاهيتا', 'western', '#b91c1c'),
+            w6: createDishArtwork('w6', 'مكسيكانو', 'western', '#991b1b'),
+            w7: createDishArtwork('w7', 'دجاج بالفطر', 'western', '#78350f'),
+            w8: createDishArtwork('w8', 'دجاج كاري', 'western', '#ca8a04'),
+            w9: createDishArtwork('w9', 'سوبريم', 'western', '#8A0B2A'),
+            s1: createDishArtwork('s1', 'سندويش زنجر', 'sandwiches', '#8A0B2A'),
+            s2: createDishArtwork('s2', 'سندويش اسكالوب', 'sandwiches', '#b45309'),
+            s3: createDishArtwork('s3', 'سندويش كريسبي', 'sandwiches', '#9E1032'),
+            s4: createDishArtwork('s4', 'سندويش فاهيتا', 'sandwiches', '#b91c1c'),
+            s5: createDishArtwork('s5', 'سندويش سوبريم', 'sandwiches', '#7c2d12'),
+            s6: createDishArtwork('s6', 'سندويش مكسيكانو', 'sandwiches', '#991b1b'),
+            s7: createDishArtwork('s7', 'سندويش غواصة', 'sandwiches', '#8A0B2A'),
+            f1: createDishArtwork('f1', 'صحن بطيخ', 'watermelon', '#e11d48'),
+            f2: createDishArtwork('f2', 'آيس كريم', 'fruits', '#db2777'),
+            f3: createDishArtwork('f3', 'طبق فواكه', 'fruits', '#ea580c'),
+            f4: createDishArtwork('f4', 'صحن بطيخ', 'watermelon', '#e11d48'),
+            f5: createDishArtwork('f5', 'سلطة فواكه', 'fruits', '#dc2626'),
+            f6: createDishArtwork('f6', 'طبق فواكه', 'fruits', '#d97706'),
+            f7: createDishArtwork('f7', 'مكسرات', 'fruits', '#78350f'),
+            f8: createDishArtwork('f8', 'بقلاوة + شاي', 'tea', '#b45309')
+        };
 
         const DEFAULT_ITEM_IMAGES = {
-            w1: "https://image.pollinations.ai/prompt/spicy%20zinger%20crispy%20chicken%20fries%20burgundy%20story%20menu%20card?width=900&height=1200&nologo=true",
-            w3: "data:image/svg+xml;utf8," + encodeURIComponent(`
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
-                    <rect width="600" height="360" fill="#e5dccb"/>
-                    <ellipse cx="300" cy="185" rx="235" ry="135" fill="#faf6f0" stroke="#c9b89e" stroke-width="6"/>
-                    <path d="M135 230 C130 165 205 120 295 122 C370 124 435 155 432 205 C429 255 355 288 265 282 C195 278 140 272 135 230 Z" fill="#d98a2b" stroke="#9e5a12" stroke-width="5"/>
-                    <text x="300" y="346" text-anchor="middle" font-family="Cairo, sans-serif" font-size="18" font-weight="700" fill="#57534e">اسكالوب (Escalope)</text>
-                </svg>
-            `)
+            // القسم الغربي - صور حقيقية وصورك المرفقة
+            w1: "https://images.unsplash.com/photo-1626645738196-c2a7c87a8f58?auto=format&fit=crop&w=900&q=80",
+            w2: "https://images.unsplash.com/photo-1562967914-608f82629710?auto=format&fit=crop&w=900&q=80",
+            w3: "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
+            w4: "https://images.unsplash.com/photo-1598515214211-89d3c73ae83b?auto=format&fit=crop&w=900&q=80",
+            w5: "https://images.unsplash.com/photo-1534352956036-cd81e27dd615?auto=format&fit=crop&w=900&q=80",
+            w6: "https://images.unsplash.com/photo-1565299585323-38d6b0865b47?auto=format&fit=crop&w=900&q=80",
+            w7: "https://images.unsplash.com/photo-1604908554027-e42ad169e1d4?auto=format&fit=crop&w=900&q=80",
+            w8: "https://images.unsplash.com/photo-1588166524941-3bf61a9c41db?auto=format&fit=crop&w=900&q=80",
+            w9: "https://images.unsplash.com/photo-1606755962773-d324e0a13086?auto=format&fit=crop&w=900&q=80",
+            // السندويشات - صورك المرفقة وصور حقيقية
+            s1: "attachment://1000491196.jpg",
+            s2: "https://images.unsplash.com/photo-1604908176997-125f25cc6f3d?auto=format&fit=crop&w=900&q=80",
+            s3: "attachment://1000491193.jpg",
+            s4: "https://images.unsplash.com/photo-1509722747041-616f39b57569?auto=format&fit=crop&w=900&q=80",
+            s5: "attachment://1000491194.jpg",
+            s6: "attachment://1000491198.jpg",
+            s7: "attachment://1000491197.jpg",
+            // الفواكه والمكسرات - صور حقيقية وصورك المرفقة
+            f1: "https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=900&q=80",
+            f2: "https://images.unsplash.com/photo-1497034825429-c343d7c6a68f?auto=format&fit=crop&w=900&q=80",
+            f3: "https://images.unsplash.com/photo-1519996529931-28324d5a630e?auto=format&fit=crop&w=900&q=80",
+            f4: "attachment://1000491207.jpg",
+            f5: "https://images.unsplash.com/photo-1564093497595-593b96d80180?auto=format&fit=crop&w=900&q=80",
+            f6: "https://images.unsplash.com/photo-1610832958506-aa56368176cf?auto=format&fit=crop&w=900&q=80",
+            f7: "https://images.unsplash.com/photo-1599599813694-5754e1e3b038?auto=format&fit=crop&w=900&q=80",
+            f8: "https://images.unsplash.com/photo-1576618148400-f54bed99fcfd?auto=format&fit=crop&w=900&q=80",
+            // المشروبات الغازية والمياه - صور حقيقية
+            d1: "https://images.unsplash.com/photo-1548839140-29a749e1cf4d?auto=format&fit=crop&w=900&q=80",
+            d2: "https://images.unsplash.com/photo-1523362628745-0c100150b504?auto=format&fit=crop&w=900&q=80",
+            d3: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=900&q=80",
+            d4: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80",
+            d5: "https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=900&q=80",
+            d6: "https://images.unsplash.com/photo-1554866585-cd94860890b7?auto=format&fit=crop&w=900&q=80",
+            d7: "https://images.unsplash.com/photo-1624517452488-04869289c4ca?auto=format&fit=crop&w=900&q=80",
+            d8: "https://images.unsplash.com/photo-1543253687-c931c8e01820?auto=format&fit=crop&w=900&q=80",
+            d9: "https://images.unsplash.com/photo-1519671482749-fd09be7ccebf?auto=format&fit=crop&w=900&q=80",
+            d10: "https://images.unsplash.com/photo-1570526427654-79d0d043c19a?auto=format&fit=crop&w=900&q=80",
+            // العصائر الطازجة - صور حقيقية
+            j1: "https://images.unsplash.com/photo-1613478223719-2ab802602423?auto=format&fit=crop&w=900&q=80",
+            j2: "https://images.unsplash.com/photo-1622597467836-f3285f2131b8?auto=format&fit=crop&w=900&q=80",
+            j3: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=900&q=80",
+            j4: "https://images.unsplash.com/photo-1600271886742-f049cd451bba?auto=format&fit=crop&w=900&q=80",
+            j5: "https://images.unsplash.com/photo-1534353473418-4cfa6c56fd38?auto=format&fit=crop&w=900&q=80",
+            j6: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=900&q=80",
+            j7: "https://images.unsplash.com/photo-1570197788417-0e82375c9371?auto=format&fit=crop&w=900&q=80",
+            j8: "https://images.unsplash.com/photo-1589734438406-282cebe08c67?auto=format&fit=crop&w=900&q=80",
+            j9: "https://images.unsplash.com/photo-1571771894821-ce9b6c11b08e?auto=format&fit=crop&w=900&q=80",
+            j10: "https://images.unsplash.com/photo-1595981267035-7b04ca84a82d?auto=format&fit=crop&w=900&q=80",
+            // السموزي - صور حقيقية
+            sm1: "https://images.unsplash.com/photo-1505252585461-04db1eb84625?auto=format&fit=crop&w=900&q=80",
+            sm2: "https://images.unsplash.com/photo-1577805947697-89e18249d767?auto=format&fit=crop&w=900&q=80",
+            sm3: "https://images.unsplash.com/photo-1527661591475-527312dd65f5?auto=format&fit=crop&w=900&q=80",
+            sm4: "https://images.unsplash.com/photo-1525385133512-2f3bdd039054?auto=format&fit=crop&w=900&q=80",
+            sm5: "https://images.unsplash.com/photo-1623065422902-30a2d299bbe4?auto=format&fit=crop&w=900&q=80",
+            sm6: "https://images.unsplash.com/photo-1589734438406-282cebe08c67?auto=format&fit=crop&w=900&q=80",
+            sm7: "https://images.unsplash.com/photo-1553530666-ba11a7da3888?auto=format&fit=crop&w=900&q=80",
+            // الموهيتو - صور حقيقية
+            m1: "https://images.unsplash.com/photo-1551538827-9c037cb4f32a?auto=format&fit=crop&w=900&q=80",
+            m2: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80",
+            m3: "https://images.unsplash.com/photo-1536935338788-846bb9981813?auto=format&fit=crop&w=900&q=80",
+            m4: "https://images.unsplash.com/photo-1546173159-315724a31696?auto=format&fit=crop&w=900&q=80",
+            m5: "https://images.unsplash.com/photo-1560512823-829485b8bf24?auto=format&fit=crop&w=900&q=80",
+            m6: "https://images.unsplash.com/photo-1570197788417-0e82375c9371?auto=format&fit=crop&w=900&q=80",
+            // القهوة الباردة - صور حقيقية
+            c1: "https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=900&q=80",
+            c2: "https://images.unsplash.com/photo-1517701550927-30cf4ba1dba5?auto=format&fit=crop&w=900&q=80",
+            c3: "https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=900&q=80",
+            c4: "https://images.unsplash.com/photo-1553909489-cd47e0907980?auto=format&fit=crop&w=900&q=80",
+            c5: "https://images.unsplash.com/photo-1514432324607-a09d9b4aefdd?auto=format&fit=crop&w=900&q=80",
+            c6: "https://images.unsplash.com/photo-1578314675249-a6910f80cc4e?auto=format&fit=crop&w=900&q=80",
+            // الشاي والأعشاب - صور حقيقية
+            t1: "https://images.unsplash.com/photo-1544787219-7f47ccb76574?auto=format&fit=crop&w=900&q=80",
+            t2: "https://images.unsplash.com/photo-1576092768241-dec231879fc3?auto=format&fit=crop&w=900&q=80",
+            t3: "https://images.unsplash.com/photo-1597318181409-cf64d0b5d8a2?auto=format&fit=crop&w=900&q=80",
+            t4: "https://images.unsplash.com/photo-1564890369478-c89ca6d9cde9?auto=format&fit=crop&w=900&q=80",
+            t5: "https://images.unsplash.com/photo-1556679343-c7306c1976bc?auto=format&fit=crop&w=900&q=80",
+            t6: "https://images.unsplash.com/photo-1519682337058-a94d519337bc?auto=format&fit=crop&w=900&q=80",
+            t7: "https://images.unsplash.com/photo-1563822249366-3efb23b8e0c9?auto=format&fit=crop&w=900&q=80",
+            t8: "https://images.unsplash.com/photo-1587080413959-06b27e438861?auto=format&fit=crop&w=900&q=80",
+            t9: "https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=900&q=80",
+            t10: "https://images.unsplash.com/photo-1542990253-0d0f5be5f0ed?auto=format&fit=crop&w=900&q=80",
+            t11: "https://images.unsplash.com/photo-1578374173705-969cbe6f2d6c?auto=format&fit=crop&w=900&q=80"
         };
 
         const MENU_DATA = [
@@ -166,7 +358,8 @@
                     { id: 'w5', nameAr: 'فاهيتا', nameEn: 'Fajita', price: 350 },
                     { id: 'w6', nameAr: 'مكسيكانو', nameEn: 'Mexicano', price: 350 },
                     { id: 'w7', nameAr: 'دجاج بالفطر', nameEn: 'Chicken Mushroom', price: 350 },
-                    { id: 'w8', nameAr: 'دجاج كاري', nameEn: 'Chicken Curry', price: 350 }
+                    { id: 'w8', nameAr: 'دجاج كاري', nameEn: 'Chicken Curry', price: 350 },
+                    { id: 'w9', nameAr: 'سوبريم', nameEn: 'Supreme', price: 350 }
                 ]
             },
             {
@@ -281,13 +474,89 @@
         let selectedItemId = null;
         let lightboxItemId = null;
 
-        try { savedImages = JSON.parse(localStorage.getItem(STORAGE_IMAGES_KEY) || '{}'); } catch (e) { savedImages = {}; }
-
         function showToast(msg) {
             const toast = document.getElementById('toast');
+            if (!toast) return;
             toast.textContent = msg;
             toast.classList.remove('hidden');
-            setTimeout(() => toast.classList.add('hidden'), 2200);
+            clearTimeout(window.__trioToastTimer);
+            window.__trioToastTimer = setTimeout(() => toast.classList.add('hidden'), 2400);
+        }
+
+        function loadSavedImages() {
+            let loaded = {};
+            try {
+                const raw = localStorage.getItem(STORAGE_IMAGES_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed && typeof parsed === 'object') loaded = parsed;
+                }
+            } catch (e) {
+                loaded = {};
+            }
+            return loaded;
+        }
+
+        function persistSavedImages(obj) {
+            const next = Object.assign({}, savedImages, obj);
+            savedImages = next;
+            try {
+                localStorage.setItem(STORAGE_IMAGES_KEY, JSON.stringify(savedImages));
+            } catch (err) {
+                showToast('تعذر حفظ كل الصور في التخزين المحلي');
+            }
+        }
+
+        savedImages = loadSavedImages();
+
+        function getItemImage(itemId) {
+            if (savedImages && Object.prototype.hasOwnProperty.call(savedImages, itemId) && savedImages[itemId]) {
+                return savedImages[itemId];
+            }
+            return DEFAULT_ITEM_IMAGES[itemId] || '';
+        }
+
+        // تنظيف أي صورة قديمة للزنجر كانت متجهة لرابط التوليد القديم أو صورة نصية حمراء
+        if (savedImages && typeof savedImages.w1 === 'string' && savedImages.w1.includes('pollinations.ai')) {
+            delete savedImages.w1;
+            try {
+                localStorage.setItem(STORAGE_IMAGES_KEY, JSON.stringify(savedImages));
+            } catch (e) {}
+        }
+
+        // توليد صورة SVG احتياطية محلية لا تعتمد على الإنترنت لضمان عدم اختفاء الصور عند مسح QR
+        function buildFallbackSvgDataUri(labelAr, accentHex) {
+            const safeLabel = String(labelAr || 'TRIO').replace(/[<>&"]/g, '');
+            const color = accentHex || '#8A0B2A';
+            const svg = `
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 360">
+                    <defs>
+                        <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#1c1917"/>
+                            <stop offset="100%" stop-color="${color}"/>
+                        </linearGradient>
+                    </defs>
+                    <rect width="600" height="360" fill="url(#bg)"/>
+                    <circle cx="300" cy="150" r="64" fill="#F5E6D3" opacity="0.14"/>
+                    <text x="300" y="164" text-anchor="middle" font-family="Poppins, sans-serif" font-size="34" font-weight="800" fill="#F5E6D3">TRIO</text>
+                    <text x="300" y="245" text-anchor="middle" font-family="Cairo, sans-serif" font-size="34" font-weight="700" fill="#fde68a">${safeLabel}</text>
+                </svg>`;
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg.trim());
+        }
+
+        function handleImageFallback(imgEl, labelAr) {
+            if (!imgEl || imgEl.dataset.fallbackApplied === '1') return;
+            imgEl.dataset.fallbackApplied = '1';
+            const itemId = imgEl.dataset.itemId;
+            if (itemId && FALLBACK_ITEM_IMAGES[itemId]) {
+                imgEl.src = FALLBACK_ITEM_IMAGES[itemId];
+                return;
+            }
+            imgEl.src = buildFallbackSvgDataUri(labelAr, '#8A0B2A');
+        }
+
+        function toggleRotateOnOpen() {
+            showToast('الصور مثبتة على المنيو الآن لتظهر عند فتح QR');
         }
 
         function renderTabs() {
@@ -301,7 +570,7 @@
         function triggerUpload(itemId) { selectedItemId = itemId; document.getElementById('imageUploader').click(); }
 
         function openLightbox(itemId, nameAr, nameEn) {
-            const img = savedImages[itemId] || DEFAULT_ITEM_IMAGES[itemId];
+            const img = getItemImage(itemId);
             if (!img) { triggerUpload(itemId); return; }
             lightboxItemId = itemId;
             document.getElementById('lightboxTitleAr').textContent = nameAr;
@@ -326,14 +595,91 @@
         document.getElementById('imageUploader').addEventListener('change', function (e) {
             const file = e.target.files[0];
             if (!file || !selectedItemId) return;
+            const targetId = selectedItemId;
             const reader = new FileReader();
             reader.onload = function (ev) {
-                savedImages[selectedItemId] = ev.target.result;
-                try { localStorage.setItem(STORAGE_IMAGES_KEY, JSON.stringify(savedImages)); showToast('تم حفظ صورة الصنف بنجاح'); }
-                catch (err) { showToast('حجم الصورة كبير جداً'); }
-                renderMenu();
+                const img = new Image();
+                img.onload = function () {
+                    try {
+                        // ضغط الصورة بحد أقصى 900px للحفاظ على الجودة ومنع تلف التخزين المحلي
+                        const maxSide = 900;
+                        let width = img.width;
+                        let height = img.height;
+                        if (width > maxSide || height > maxSide) {
+                            if (width > height) {
+                                height = Math.round((height * maxSide) / width);
+                                width = maxSide;
+                            } else {
+                                width = Math.round((width * maxSide) / height);
+                                height = maxSide;
+                            }
+                        }
+                        const canvas = document.createElement('canvas');
+                        canvas.width = width;
+                        canvas.height = height;
+                        const ctx = canvas.getContext('2d');
+                        ctx.drawImage(img, 0, 0, width, height);
+                        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.82);
+
+                        const updated = Object.assign({}, savedImages, { [targetId]: compressedDataUrl });
+                        persistSavedImages(updated);
+                        showToast('تم حفظ الصورة وتثبيتها بنجاح');
+                    } catch (err) {
+                        const fallbackUpdated = Object.assign({}, savedImages, { [targetId]: ev.target.result });
+                        persistSavedImages(fallbackUpdated);
+                        showToast('تم حفظ الصورة');
+                    }
+                    renderMenu();
+                };
+                img.onerror = function () {
+                    const fallbackUpdated = Object.assign({}, savedImages, { [targetId]: ev.target.result });
+                    persistSavedImages(fallbackUpdated);
+                    renderMenu();
+                    showToast('تم حفظ الصورة');
+                };
+                img.src = ev.target.result;
             };
             reader.readAsDataURL(file);
+            e.target.value = '';
+        });
+
+        function exportImagesBackup() {
+            try {
+                const dataStr = JSON.stringify({ savedImages }, null, 2);
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = 'trio-menu-images-backup.json';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+                showToast('تم تحميل نسخة احتياطية من صورك');
+            } catch (e) {
+                showToast('تعذر تصدير النسخة الاحتياطية');
+            }
+        }
+
+        function triggerImportBackup() { document.getElementById('backupUploader').click(); }
+
+        document.getElementById('backupUploader').addEventListener('change', function (e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (ev) {
+                try {
+                    const imported = JSON.parse(ev.target.result);
+                    if (imported && imported.savedImages) {
+                        persistSavedImages(imported.savedImages);
+                    }
+                    renderMenu();
+                    showToast('تم استرجاع الصور بنجاح');
+                } catch (err) {
+                    showToast('تعذر قراءة ملف النسخة');
+                }
+            };
+            reader.readAsText(file);
             e.target.value = '';
         });
 
@@ -351,11 +697,11 @@
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                         ${cat.items.map(item => {
-                            const img = savedImages[item.id] || DEFAULT_ITEM_IMAGES[item.id];
+                            const img = getItemImage(item.id);
                             return `
                             <div class="group bg-[#faf6f0] hover:bg-white border border-amber-900/20 hover:border-amber-600/60 rounded-2xl overflow-hidden flex flex-col transition shadow-sm hover:shadow-md">
                                 <div onclick="openLightbox('${item.id}', '${item.nameAr.replace(/'/g, "\\'")}', '${item.nameEn.replace(/'/g, "\\'")}')" class="cursor-pointer w-full h-44 overflow-hidden bg-[#e5dccb] border-b border-amber-900/15 flex items-center justify-center relative">
-                                    ${img ? `<img src="${img}" alt="${item.nameAr}" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"><span class="no-print absolute bottom-2 right-2 bg-stone-950/80 text-amber-200 text-[11px] font-bold px-2.5 py-1 rounded-lg">عرض كامل</span>` : `<span class="text-xs text-stone-600">اضغط لإضافة صورة</span>`}
+                                    ${img ? `<img src="${img}" data-item-id="${item.id}" alt="${item.nameAr}" loading="lazy" onerror="handleImageFallback(this, '${item.nameAr.replace(/'/g, "\\'")}')" class="w-full h-full object-cover group-hover:scale-105 transition duration-300"><span class="no-print absolute bottom-2 right-2 bg-stone-950/80 text-amber-200 text-[11px] font-bold px-2.5 py-1 rounded-lg">عرض كامل</span>` : `<span class="text-xs text-stone-600">اضغط لإضافة صورة</span>`}
                                 </div>
                                 <div class="p-4 flex items-center justify-between gap-3">
                                     <div class="min-w-0">
@@ -375,8 +721,9 @@
         }
 
         function updateQrDisplay(url) {
-            const safeUrl = url || DEFAULT_QR_URL;
-            document.getElementById('qrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&color=8A0B2A&bgcolor=F5E6D3&margin=2&data=${encodeURIComponent(safeUrl)}`;
+            const safeUrl = (url || DEFAULT_QR_URL).trim();
+            const cacheBustedUrl = safeUrl.includes('?') ? `${safeUrl}&v=trio` : `${safeUrl}?v=trio`;
+            document.getElementById('qrImage').src = `https://api.qrserver.com/v1/create-qr-code/?size=280x280&color=8A0B2A&bgcolor=F5E6D3&margin=2&data=${encodeURIComponent(cacheBustedUrl)}`;
             document.getElementById('currentQrText').textContent = safeUrl;
         }
 
